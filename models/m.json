@@ -1,0 +1,26 @@
+{
+    "deterministic": false,
+    "pipeline": [
+        {
+            "name": "embedding_transformer" ,
+            "args": {
+                "model_name_or_path": "sentence-transformers/all-MiniLM-L12-v2",
+                "verbose": true
+            }
+        },
+        {
+            "name": "logistic_regression",
+            "args": {
+                "C": 1.0, 
+                "l1_ratio": 0.0, 
+                "dual": false, 
+                "tol": 0.0001, 
+                "fit_intercept": true, 
+                "intercept_scaling": 1, 
+                "solver": "lbfgs", 
+                "max_iter": 100, 
+                "verbose": true
+            }
+        }
+    ]
+}

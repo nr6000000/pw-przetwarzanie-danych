@@ -13,4 +13,5 @@ dependencies = [
     "pandas>=3.0.0",
     "ipykernel>=6.29.0",
     "matplotlib>=3.9.2",
+    "sentence-transformers>=6.3.0",
 ]
