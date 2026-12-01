@@ -22,7 +22,7 @@ from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
 
-from preprocess import DictionaryCleaner, FreqWordCleaner, HtmlCleaner, StopwordCleaner
+from preprocess import DictionaryCleaner, FreqWordCleaner, HtmlCleaner, NumberNormalizer, StopwordCleaner
 
 
 @dataclass
@@ -32,10 +32,16 @@ class Split:
     texts: list[str]
     labels: list[str]
     record_ids: list[str]
+    titles: list[str]
+    descriptions: list[str]
+
+
+# Model input by default; a model configuration can choose other fields with "fields" (P5).
+FIELDS = ("title", "description")
 
 
 def load_split(path: Path) -> Split:
-    texts, labels, record_ids = [], [], []
+    texts, labels, record_ids, titles, descriptions = [], [], [], [], []
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
@@ -51,13 +57,31 @@ def load_split(path: Path) -> Split:
             record_ids.append(row.get("record_id") or hashlib.sha256(text_key(text).encode("utf-8")).hexdigest())
             texts.append(text)
             labels.append(row["category"])
+            titles.append(row["title"])
+            descriptions.append(row["description"])
     if not texts:
         raise ValueError(f"{path}: empty split")
-    return Split(path, digest, texts, labels, record_ids)
+    return Split(path, digest, texts, labels, record_ids, titles, descriptions)
 
 
 def text_key(text: str) -> str:
     return " ".join(text.casefold().split())
+
+
+def check_fields(fields) -> tuple[str, ...]:
+    fields = tuple(fields)
+    if not fields or len(set(fields)) != len(fields) or not set(fields) <= set(FIELDS):
+        raise ValueError(f"fields must be distinct names from {list(FIELDS)}, got {list(fields)}")
+    return fields
+
+
+def model_texts(split: Split, fields=FIELDS) -> list[str]:
+    # Titles contain newlines (e.g. "\n    (AP)\n"), so the fields are kept apart instead of split from the text
+    fields = check_fields(fields)
+    if fields == FIELDS:
+        return split.texts
+    columns = {"title": split.titles, "description": split.descriptions}
+    return ["\n".join(values) for values in zip(*(columns[field] for field in fields))]
 
 
 def validate_splits(splits: dict[str, Split]) -> list[str]:
@@ -106,6 +130,8 @@ def build_model(config: dict, seed: int):
             model = StopwordCleaner(**step["args"])
         elif step["name"] == "freqword_cleaner":
             model = FreqWordCleaner(**step["args"])
+        elif step["name"] == "number_normalizer":
+            model = NumberNormalizer(**step["args"])
         else:
             raise ValueError(f"Unknown model: {step["name"]}")
 
@@ -113,9 +139,10 @@ def build_model(config: dict, seed: int):
     
     return Pipeline(pipeline)
 
-def evaluate(model, split: Split, labels: list[str]) -> tuple[dict, list[str]]:
+def evaluate(model, split: Split, labels: list[str], fields=FIELDS) -> tuple[dict, list[str]]:
+    texts = model_texts(split, fields)
     started = time.perf_counter()
-    predictions = model.predict(split.texts).tolist()
+    predictions = model.predict(texts).tolist()
     inference_seconds = time.perf_counter() - started
     return {
         "n_records": len(split.labels),
@@ -147,6 +174,8 @@ def run(args: argparse.Namespace) -> Path:
     if not args.seeds or len(set(args.seeds)) != len(args.seeds):
         raise ValueError("Provide at least one seed, without duplicates")
     models = {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in args.models}
+    for config in models.values():
+        check_fields(config.get("fields", FIELDS))
     names = ["train", "val"] + (["test"] if args.evaluate_test else [])
     splits = {name: load_split(args.data_dir / f"{name}.csv") for name in names}
     labels = validate_splits(splits)
@@ -160,7 +189,7 @@ def run(args: argparse.Namespace) -> Path:
         "seeds": args.seeds,
         "models": models,
 
-        "features": "original title + newline + original description",
+        "features": "original title + newline + original description, or the fields a model configuration lists",
         "record_id": "source record_id, or sha256(normalised title + description); row_index is zero-based",
         "duplicate_check": "record IDs and normalised full text across splits; see preparation manifest for near duplicates",
         "label_order": labels,
@@ -199,6 +228,7 @@ def run(args: argparse.Namespace) -> Path:
     summary = []
     for name, model_config in models.items():
         deterministic = model_config["deterministic"]
+        fields = check_fields(model_config.get("fields", FIELDS))
 
         for seed in [0] if deterministic else args.seeds:
             model = build_model(model_config, seed)
@@ -208,9 +238,9 @@ def run(args: argparse.Namespace) -> Path:
             started = time.perf_counter()
             with warnings.catch_warnings():
                 warnings.simplefilter("error", ConvergenceWarning)
-                model.fit(train.texts, train.labels)
+                model.fit(model_texts(train, fields), train.labels)
             fit_seconds = time.perf_counter() - started
-            result = {"model": name, "seed": seed, "fit_seconds": fit_seconds, "splits": {}}
+            result = {"model": name, "seed": seed, "fields": list(fields), "fit_seconds": fit_seconds, "splits": {}}
             if "dummy" in model.named_steps:
                 result["selected_class"] = str(model.predict([""])[0])
                 result["train_class_counts"] = dict(Counter(train.labels))
@@ -220,7 +250,7 @@ def run(args: argparse.Namespace) -> Path:
                 result["frequency_words"] = len(model.named_steps["freqword_cleaner"].allowed_words)
             for split_name in names[1:]:
                 split = splits[split_name]
-                metrics, predictions = evaluate(model, split, labels)
+                metrics, predictions = evaluate(model, split, labels, fields)
                 result["splits"][split_name] = metrics
                 write_csv(
                     model_folder / f"predictions-{split_name}.csv",

@@ -75,7 +75,11 @@ Klasyfikator wiadomości na platformie typu agregator wiadomości (dobór reklam
 - P4
   Usunięcie słów bardzo częstych/bardzo rzadkich
 - P5
-  Warianty: tytuł+opis, tytuł, opis
+  Warianty: tytuł+opis, tytuł, opis (pole `"fields"` w konfiguracji modelu: `p5b1-title.json`, `p5b1-description.json`; tytuł+opis to B1)
+- P6
+  Normalizacja liczb: każda samodzielna liczba (7, 2007, 3.5, 1,000) zamieniona na jeden token `_num_`; cyfry wewnątrz słów (mp3, 3G) zostają
+- Połączenia
+  `p2p6b1` (P6 + P2) oraz `p1p2p6b1` (P1 + P6 + P2), wybrane po wynikach zmian pojedynczych na walidacji
 - M
   
   Może być:
@@ -106,9 +110,20 @@ python prepare_newsspace.py newsSpace.bz2 --raw --full --train
 # 2. B0, B1 i warianty P; wyniki w results/<czas>-<id>/ (P2 przy pierwszym uruchomieniu pobiera stop-słowa NLTK)
 python runner.py --models models/b0.json models/b1.json models/p1b1.json models/p2b1.json models/p3b1.json models/p4b1.json
 
+# 2a. Pozostałe warianty (P5, P6, połączenia)
+python runner.py --models models/p5b1-title.json models/p5b1-description.json models/p6b1.json models/p2p6b1.json models/p1p2p6b1.json
+
+# 2b. Strojenie wyłącznie na walidacji, np. progów P4 (wyniki w <folder przebiegu>/grid.csv)
+python tune.py --base models/p4b1.json --step freqword_cleaner --grid '{"min_df": [0, 0.00003, 0.0001, 0.0003, 0.001, 0.01, 0.05], "max_df": [0.1, 0.3, 1.0]}'
+
+# 2c. Stabilność różnic względem B1: bootstrap walidacji i ponowne uczenie na 5 podpróbkach treningu (80% każdej klasy)
+python stability.py --run results/<folder przebiegu>
+
 # 3. Testy
 python -m unittest discover -s tests
 ```
+
+Ziarna z `runner.py` nie mierzą stabilności: LinearSVC dochodzi do tego samego optimum dla każdego ziarna (odchylenie 0), dlatego stabilność sprawdza `stability.py`.
 
 Ocenę na zbiorze testowym (`--evaluate-test`) uruchamiać dopiero po zamrożeniu wyboru wariantów.
 

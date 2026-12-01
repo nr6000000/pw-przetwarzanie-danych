@@ -12,6 +12,8 @@ from sklearn.base import BaseEstimator, TransformerMixin
 warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 TOKEN_PATTERN = re.compile(r'(?u)\b\w\w+\b')
+# A standalone number such as 7, 2007, 3.5, 1,000 or 10:30; digits inside a word (mp3, 3G, x86) do not match
+NUMBER_PATTERN = re.compile(r'\b\d+(?:[.,:]\d+)*\b')
 
 
 def extract_words(texts: list[str]):
@@ -36,7 +38,21 @@ class HtmlCleaner(TransformerMixin, BaseEstimator):
         return [strip_one(text) for text in X]    
 
 """
-Extracts from text proper words only and removes ones not included 
+Replaces every standalone number with one token, so scores, years and prices share a feature.
+Single digits become a token too (TF-IDF's default pattern drops one-character tokens).
+"""
+class NumberNormalizer(TransformerMixin, BaseEstimator):
+    def __init__(self, token: str = "_num_"):
+        self.token = token
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        return [NUMBER_PATTERN.sub(lambda match: f" {self.token} ", text) for text in X]
+
+"""
+Extracts from text proper words only and removes ones not included
 in provided dictionary
 """
 class DictionaryCleaner(TransformerMixin, BaseEstimator):

@@ -1,11 +1,12 @@
 {
     "deterministic": false,
+    "note": "Thresholds chosen on validation only (tune.py, 21-point grid, 2026-12-01). Every filter lowered macro-F1; this is the best point that removes both rare and very frequent words (words in fewer than 3 or more than 30% of training articles): 0.8957, vocabulary 41,808 instead of 180,623. The earlier min_df=0.05 / max_df=0.99 gave 0.6104.",
     "pipeline": [
         {
             "name": "freqword_cleaner",
             "args": {
-                "min_df": 0.05,
-                "max_df": 0.99
+                "min_df": 0.00003,
+                "max_df": 0.3
             }
         },
         {
