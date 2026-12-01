@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import platform
+import random
 import statistics
 import time
 import uuid
@@ -15,13 +16,17 @@ from importlib.metadata import version
 from pathlib import Path
 
 import joblib
+import numpy as np
+import torch
 from sklearn.dummy import DummyClassifier
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
 from sklearn.pipeline import Pipeline
 from sklearn.svm import LinearSVC
 
+from embdedding import EmbeddingTransformer
 from preprocess import DictionaryCleaner, FreqWordCleaner, HtmlCleaner, NumberNormalizer, StopwordCleaner
 
 
@@ -132,6 +137,10 @@ def build_model(config: dict, seed: int):
             model = FreqWordCleaner(**step["args"])
         elif step["name"] == "number_normalizer":
             model = NumberNormalizer(**step["args"])
+        elif step["name"] == "embedding_transformer":
+            model = EmbeddingTransformer(**step["args"])
+        elif step["name"] == "logistic_regression":
+            model = LogisticRegression(**step["args"], random_state=seed)
         else:
             raise ValueError(f"Unknown model: {step["name"]}")
 
@@ -231,6 +240,10 @@ def run(args: argparse.Namespace) -> Path:
         fields = check_fields(model_config.get("fields", FIELDS))
 
         for seed in [0] if deterministic else args.seeds:
+            random.seed(seed)
+            np.random.seed(seed)
+            torch.manual_seed(seed)
+
             model = build_model(model_config, seed)
     
             model_folder = folder / (name if deterministic else f"{name}-seed-{seed}")
