@@ -1,4 +1,3 @@
-from typing import Any
 
 from sentence_transformers import SentenceTransformer
 from sklearn.base import BaseEstimator, TransformerMixin
@@ -19,4 +18,9 @@ class EmbeddingTransformer(TransformerMixin, BaseEstimator):
         return self
     
     def transform(self, X):
-        return self.embedding_model.encode(X, show_progress_bar=self.verbose)
+        embeddings = self.embedding_model.encode(
+            X, 
+            show_progress_bar=self.verbose,
+            normalize_embeddings=True
+        )
+        return embeddings
