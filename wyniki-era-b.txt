@@ -1,13 +1,85 @@
-ERA B, 5 KLAS - WYNIKI WALIDACYJNE, 11.11.2026
+ERA B, 5 KLAS - WYNIKI WALIDACYJNE, 02.12.2026
 Trening: 95 460 rekordow. Walidacja: 17 203 rekordy.
 Klasy: Sci/Tech, World, Business, Entertainment, Sports.
-Ocena tylko na walidacji.
+Ocena tylko na walidacji; zbior testowy nieuzyty.
+Przebieg: pelny-przebieg-era-b-7-20261202 (wszystkie warianty w jednym przebiegu, Python 3.12.10, wersje z uv.lock).
 b0 zawsze wskazuje Sci/Tech, najczestsza klase treningu przed zbalansowaniem (models/b0.json).
+Wszystkie warianty P uzywaja tego samego modelu co b1 (TF-IDF + LinearSVC, C=1.0).
 
-Wariant       Macro-F1    Accuracy
-b0            0.0908      29.36%
-b1            0.8985      89.91%
-p1b1          0.8728      87.21%
-p2b1          0.8970      89.71%
-p3b1          0.8667      86.71%
-p4b1          0.6104      61.94%
+1. POROWNANIE WARIANTOW
+Roznica = Macro-F1 wariantu minus Macro-F1 b1.
+CI 95% = przedzial roznicy z bootstrapu walidacji (1000 losowan, te same wiersze dla obu modeli).
+Podprobki = ponowne uczenie na 5 podprobkach treningu (80% kazdej klasy): srednia roznica +- odch. std., ile razy lepszy od b1.
+
+Wariant           Zmiana                              Macro-F1  Accuracy  Roznica  CI 95%              Podprobki          Lepszy
+b0                klasa wiekszosciowa                 0.0908    29.36%    -0.8077  [-0.8128, -0.8025]  -0.8070 +- 0.0009  0/5
+b1                oryginalny tekst (tytul + opis)     0.8985    89.91%     0       -                   -                  -
+p6b1              P6 liczby -> jeden token            0.8979    89.85%    -0.0005  [-0.0017, +0.0006]  -0.0003 +- 0.0006  1/5
+p2b1              P2 bez stop-slow                    0.8970    89.71%    -0.0015  [-0.0036, +0.0005]  -0.0036 +- 0.0003  0/5
+p2p6b1            P6 + P2                             0.8962    89.63%    -0.0022  [-0.0045, -0.0002]  -0.0037 +- 0.0011  0/5
+p4b1              P4 bez slow rzadkich i czestych     0.8957    89.55%    -0.0028  [-0.0052, -0.0008]  -0.0047 +- 0.0005  0/5
+p5b1-description  P5 tylko opis                       0.8887    88.97%    -0.0098  [-0.0132, -0.0066]  -0.0109 +- 0.0003  0/5
+p1b1              P1 bez HTML                         0.8727    87.19%    -0.0258  [-0.0296, -0.0225]  -0.0281 +- 0.0008  0/5
+p1p2p6b1          P1 + P6 + P2                        0.8685    86.79%    -0.0300  [-0.0341, -0.0264]  -0.0324 +- 0.0012  0/5
+p3b1              P3 tylko slowa ze slownika          0.8667    86.71%    -0.0317  [-0.0354, -0.0283]  -0.0336 +- 0.0014  0/5
+p5b1-title        P5 tylko tytul                      0.8032    80.46%    -0.0953  [-0.1013, -0.0898]  -0.1003 +- 0.0010  0/5
+
+Macro-F1 b1 na podprobkach: 0.8977 +- 0.0009. Trzy ziarna runner.py daja odchylenie 0 dla kazdego wariantu
+(LinearSVC dochodzi do tego samego optimum), wiec nie mierza stabilnosci; mierzy ja stability.py.
+
+2. F1 W KLASACH (b1; dla wariantow roznica do b1)
+Wariant           Business  Entertainment  Sci/Tech  Sports   World
+b1                0.8772    0.8569         0.9016    0.9507   0.9059
+p6b1              -0.0017   -0.0005        -0.0011   +0.0002  +0.0005
+p2b1              -0.0042   -0.0008        -0.0051   +0.0015  +0.0011
+p4b1              -0.0049   +0.0019        -0.0088   -0.0016  -0.0006
+p5b1-description  -0.0083   -0.0176        -0.0100   -0.0055  -0.0075
+p1b1              -0.0303   -0.0318        -0.0364   -0.0083  -0.0221
+p3b1              -0.0366   -0.0477        -0.0358   -0.0122  -0.0265
+p5b1-title        -0.1087   -0.1051        -0.1133   -0.0926  -0.0567
+
+3. KOSZT (mediana z 3 przebiegow na tym samym komputerze; predykcja = cala walidacja, 17 203 artykuly)
+Wariant           Slownik TF-IDF  Uczenie [s]  Predykcja [s]
+b1                180 623         8.8          0.84
+p6b1              166 961         9.4          1.00
+p2b1              180 480         11.9         1.42
+p4b1              41 808          13.8         1.13
+p1b1              74 052          14.7         1.96
+p3b1              40 622          12.1         1.41
+p5b1-title        38 896          2.9          0.12
+
+4. P4: PROGI DOBRANE NA WALIDACJI (tune.py, siatka 7 x 3, results/tune-p4)
+min_df = minimalny, max_df = maksymalny udzial artykulow treningowych ze slowem.
+Kazdy filtr obniza wynik, tym bardziej, im wiecej usuwa:
+  bez filtra (min_df 0, max_df 1.0)        0.8962  (sama tokenizacja P4: tylko litery, bez cyfr)
+  min_df 0.00003, max_df 0.3 (wybrane)     0.8957  (slownik 41 808; slowa w < 3 lub > 30% artykulow usuniete)
+  min_df 0.0001                            0.8922
+  min_df 0.001                             0.8812
+  min_df 0.01                              0.8016
+  min_df 0.05, max_df 0.99 (poprzednio)    0.6104
+Wybrano najlepszy punkt, ktory usuwa slowa z obu koncow (zgodnie z opisem P4).
+
+5. WNIOSKI
+* Zadne przeksztalcenie nie poprawia b1. Oryginalny tekst z HTML i tytulem pozostaje najlepszy.
+* P6 (liczby) jest neutralne: przedzial roznicy obejmuje 0. Hipoteza z EDA, ze pomoze klasie Sports, sie nie potwierdzila (+0.0002).
+* P2 (stop-slowa) daje mala, ale powtarzalna strate: 0/5 podprobek lepszych od b1.
+* P4 po strojeniu traci tylko 0.0028, a slownik jest ponad 4 razy mniejszy. Kompromis, jesli liczy sie rozmiar modelu.
+* P5: tytul + opis > sam opis > sam tytul, zgodnie z EDA. Sam tytul traci 0.095 i jest najtanszy.
+* P1 (usuniecie HTML) traci 0.026, glownie przez utrate linkow: ok. 28% wierszy walidacji ma linki, a 62% z nich
+  ma w adresie nazwe swojej klasy. W agregatorze wiadomosci linki sa normalna czescia wejscia (uzgodnione z prowadzacym: to nie przeciek).
+  Najmniej traci Sports (-0.008).
+* Polaczenia sumuja straty: P1 + P6 + P2 = -0.030, czyli mniej wiecej suma zmian pojedynczych.
+* Straty od ok. 0.002 wzwyz sa stabilne w obu testach (przedzial bez zera, 0/5 podprobek). P6 miesci sie w szumie.
+  P2 jest na granicy: przedzial z bootstrapu obejmuje 0, ale na podprobkach strata jest powtarzalna.
+
+6. UWAGI METODOLOGICZNE I BRAKI
+* Progi P4 i sklad polaczen wybrano na walidacji, wiec ich wyniki walidacyjne sa lekko optymistyczne.
+  Ostateczna ocena dopiero na tescie (runner.py --evaluate-test) po zamrozeniu wariantow.
+* C = 1.0 nie bylo strojone ani dla b1, ani dla wariantow P. Inne C mogloby zmienic kolejnosc wariantow o malych roznicach.
+* P4 zmienia tez tokenizacje (tylko litery, bez cyfr). Bez filtra daje to -0.0023, wiec wiekszosc straty P4 pochodzi z tokenizacji.
+* P1 zalezy od wersji Pythona (html.parser): na 3.12.10 wynik 0.8727, na 3.13 0.8728 (13 z 17 203 predykcji).
+  Poprzednia tabela (11.11) laczyla b0 z Pythona 3.12 z wariantami z przebiegu na Pythonie 3.13 (pelny-przebieg-era-b-5).
+* Bliskie duplikaty miedzy czesciami nie sa grupowane: ok. 2.4% walidacji i testu ma podobny opis lub tytul w treningu.
+* splits/ nie ma manifestu przygotowania (seed 42, wersja danych), wiec przebiegi go nie zapisuja.
+  Wersje danych identyfikuja tylko skroty sha256 plikow w manifest.json przebiegu.
+* Analiza bledow (przyklady pomylek, pewnosc predykcji) i test-future (2008) - jeszcze nie zrobione.
