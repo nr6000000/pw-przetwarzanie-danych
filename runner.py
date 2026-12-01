@@ -89,7 +89,7 @@ def validate_splits(splits: dict[str, Split]) -> list[str]:
             seen_texts[key] = name
     return labels
 
-def build_model(config: dict, seed: int | None):
+def build_model(config: dict, seed: int):
     pipeline = []
     for step in config["pipeline"]:
         if step["name"] == "dummy":
@@ -209,7 +209,7 @@ def run(args: argparse.Namespace) -> Path:
     for name, model_config in models.items():
         deterministic = model_config["deterministic"]
 
-        for seed in [None] if deterministic else args.seeds:
+        for seed in [0] if deterministic else args.seeds:
             random.seed(seed)
             np.random.seed(seed)
             torch.manual_seed(seed)

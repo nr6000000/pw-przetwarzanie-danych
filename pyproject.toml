@@ -3,7 +3,7 @@ name = "pw-przetwarzanie-danych"
 version = "0.1.0"
 description = "Reproducible news classification baselines"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 dependencies = [
     "joblib>=1.6.0",
     "scikit-learn>=1.8.0",
