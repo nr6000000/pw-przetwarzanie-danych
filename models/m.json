@@ -9,16 +9,18 @@
             }
         },
         {
-            "name": "logistic_regression",
+            "name": "linear_svc" ,
             "args": {
-                "C": 1.0, 
-                "l1_ratio": 0.0, 
-                "dual": false, 
-                "tol": 0.0001, 
-                "fit_intercept": true, 
-                "intercept_scaling": 1, 
-                "solver": "lbfgs", 
-                "max_iter": 100, 
+                "C": 1.0,
+                "penalty": "l2",
+                "loss": "squared_hinge",
+                "dual": true,
+                "tol": 0.0001,
+                "max_iter": 10000,
+                "fit_intercept": true,
+                "intercept_scaling": 1.0,
+                "class_weight": null,
+                "multi_class": "ovr",
                 "verbose": true
             }
         }
