@@ -99,12 +99,25 @@ Klasyfikator wiadomości na platformie typu agregator wiadomości (dobór reklam
 - Pobranie: <http://groups.di.unipi.it/~gulli/newsSpace.bz2> (plik `newsSpace.bz2` zapisać w katalogu głównym repozytorium; nie jest w gicie)
 - Warunki użycia: według opisu korpusu (cytowanego też w `eda/old_ag_news_csv/readme.txt`) dane udostępniono do celów badawczych i innej działalności niekomercyjnej. Licencja kodu repozytorium nie obejmuje artykułów.
 
+### Podział i bliskie duplikaty
+
+`prepare_newsspace.py` dzieli artykuły sprzed 2008 na train / val / test (ok. 70 / 15 / 15) według skrótu md5 **grupy** artykułów; artykuły z 2008 to test-future. Grupa łączy:
+
+- kopie tego samego tytułu (bez względu na wielkość liter i odstępy),
+- tytuły równe po usunięciu dopisku agencji, np. „(Reuters)”, HTML, odstępów, cyfr i interpunkcji,
+- artykuły z tym samym opisem (po tej samej normalizacji, co najmniej 5 słów),
+- zredagowane wersje tej samej wiadomości: cosinus TF-IDF tytułu z opisem co najmniej 0.8 (pary do porównania wybiera MinHash LSH).
+
+Tekst wspólny dla więcej niż 9 tytułów (szablon albo seria, np. „Read full story for latest details”) niczego nie łączy. Z test-future usuwane są bliskie duplikaty starszych artykułów. Regułę, jej liczby, sha256 zrzutu, ziarno 42 i sha256 plików zapisuje `splits/manifest.json`; `runner.py` zapisuje skrót tego manifestu w każdym przebiegu.
+
+Efekt: artykułów walidacyjnych z bardzo podobnym (cosinus ≥ 0.9) artykułem w `train.csv` było 7.4% przed grupowaniem i 0.2% po nim; w test-future, z innego okresu, jest ich 0.1% (`eda/eda_era_b.ipynb`, 3.2).
+
 ### Odtworzenie wyników
 
 Wszystkie polecenia uruchamiać z katalogu głównego repozytorium. Zależności: `uv sync` (Python 3.13, `pyproject.toml`), potem polecenia przez `uv run` albo w aktywnym środowisku.
 
 ```bash
-# 1. Dane: raw_newsspace.csv i newsspace_era_b.csv (do EDA) oraz splits/ (train, val, test, test-future)
+# 1. Dane: raw_newsspace.csv i newsspace_era_b.csv (do EDA) oraz splits/ (train, val, test, test-future, manifest.json)
 python prepare_newsspace.py newsSpace.bz2 --raw --full --train
 
 # 2. B0, B1 i warianty P; wyniki w results/<czas>-<id>/ (P2 przy pierwszym uruchomieniu pobiera stop-słowa NLTK)

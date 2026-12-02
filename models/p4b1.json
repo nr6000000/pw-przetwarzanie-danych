@@ -1,6 +1,6 @@
 {
     "deterministic": false,
-    "note": "Thresholds chosen on validation only (tune.py, 21-point grid, 2026-12-01). Every filter lowered macro-F1; this is the best point that removes both rare and very frequent words (words in fewer than 3 or more than 30% of training articles): 0.8957, vocabulary 41,808 instead of 180,623. The earlier min_df=0.05 / max_df=0.99 gave 0.6104.",
+    "note": "Thresholds chosen on validation only (tune.py, 21-point grid; rerun 2026-12-02 on the splits with grouped near duplicates, results/tune-p4-neardup). This is the best point that removes both rare and very frequent words (words in fewer than 3 or more than 30% of training articles): 0.8971, vocabulary 41,661 instead of 179,879 in B1. Removing only rare words (max_df=1.0) gave 0.8975 and the same step without any filter 0.8969: differences within noise, so the thresholds from the first grid are kept. Most of the gap to B1 (0.9027) comes from this step's letters-only tokenisation. min_df=0.05 gave about 0.61.",
     "pipeline": [
         {
             "name": "freqword_cleaner",
